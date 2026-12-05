@@ -1,34 +1,85 @@
-// STUDENT NAME, STUDENT NUMBER
+// Ahmet Akif, STUDENT_NUMBER
 import bcrypt from "bcryptjs";
-import type { Db } from "./db.ts";
+import type { MiddlewareHandler } from "hono";
+import { jwtVerify, SignJWT } from "jose";
+
+export type Role = "user" | "admin";
+
+export type AppEnv = {
+  Variables: {
+    userId: number;
+    role: Role;
+    requestId: string;
+  };
+};
 
 export const hashPassword = (plain: string) => bcrypt.hash(plain, 10);
 export const checkPassword = (plain: string, hash: string) => bcrypt.compare(plain, hash);
 
-const SESSION_SECONDS = 60 * 60; // a session lives for one hour
-
-/** Log a user in: store a random token for them and return it. */
-export async function createSession(db: Db, userId: number): Promise<string> {
-  const token = crypto.randomUUID();
-  await db.client.execute({
-    sql:
-      "INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, strftime('%s','now') + ?)",
-    args: [token, userId, SESSION_SECONDS],
-  });
-  return token;
+function getSecretBytes(secretOverride?: string): Uint8Array {
+  const secret = secretOverride ?? Deno.env.get("JWT_SECRET") ?? "dev-secret";
+  return new TextEncoder().encode(secret);
 }
 
-/** Return the user id that owns a valid, unexpired token, or null. */
-export async function userIdFromToken(db: Db, token: string): Promise<number | null> {
-  const res = await db.client.execute({
-    sql:
-      "SELECT user_id FROM sessions WHERE token = ? AND expires_at > strftime('%s','now')",
-    args: [token],
-  });
-  const id = res.rows[0]?.user_id;
-  return id === undefined ? null : Number(id);
+/** Sign a 1-hour HS256 JWT containing the user's id (sub) and role. */
+export function signToken(
+  userId: number,
+  role: Role = "user",
+  secretOverride?: string,
+  expiresIn = "1h",
+): Promise<string> {
+  return new SignJWT({ role })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(String(userId))
+    .setExpirationTime(expiresIn)
+    .sign(getSecretBytes(secretOverride));
 }
 
-// TODO R3: write a Hono middleware factory `requireAuth(db)` that reads "Authorization: Bearer <token>",
-// answers 401 when it is missing or unknown (use userIdFromToken), and otherwise stores the
-// user id with c.set("userId", id) so that the routes can use it.
+export interface TokenPayload {
+  userId: number;
+  role: Role;
+}
+
+/** Verify a JWT and return `{ userId, role }`, or `null` if invalid or expired. */
+export async function verifyToken(
+  token: string,
+  secretOverride?: string,
+): Promise<TokenPayload | null> {
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, getSecretBytes(secretOverride));
+    const userId = Number(payload.sub);
+    if (!Number.isInteger(userId) || userId <= 0) return null;
+    const role: Role = payload.role === "admin" ? "admin" : "user";
+    return { userId, role };
+  } catch {
+    return null;
+  }
+}
+
+/** Extract Bearer token from Authorization header and attach userId + role to context. */
+export const requireAuth = (secretOverride?: string): MiddlewareHandler<AppEnv> =>
+async (c, next) => {
+  const header = c.req.header("authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  const verified = await verifyToken(token, secretOverride);
+  if (verified === null) {
+    return c.json({ error: "unauthorized", requestId: c.get("requestId") }, 401);
+  }
+  c.set("userId", verified.userId);
+  c.set("role", verified.role);
+  await next();
+};
+
+/** Require the authenticated user to have one of the allowed roles (401 or 403). */
+export const requireRole = (...roles: Role[]): MiddlewareHandler<AppEnv> =>
+async (c, next) => {
+  const role = c.get("role");
+  if (!role) {
+    return c.json({ error: "unauthenticated", requestId: c.get("requestId") }, 401);
+  }
+  if (!roles.includes(role)) {
+    return c.json({ error: "forbidden", requestId: c.get("requestId") }, 403);
+  }
+  await next();
+};

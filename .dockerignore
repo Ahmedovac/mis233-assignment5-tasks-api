@@ -1,0 +1,11 @@
+ui
+tests
+scripts
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.env
+.env.test
+.git
+uploads
