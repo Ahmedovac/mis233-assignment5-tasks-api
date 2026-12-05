@@ -267,12 +267,26 @@ tracks sockets per `userId` in `Map<number, Set<WebSocket>>`, and broadcasts
 `{ type, task }` on create, update, delete, and restore to that user's sockets only.
 Tested that an invalid token returns 401.
 
+Verified with two concurrent WebSocket clients connected for the same user while calling
+`POST /api/tasks`:
+
+```text
+tab2: {"type":"created","task":{"id":2,"userId":1,"title":"Live WS task","description":null,"status":"todo","priority":"medium","createdAt":1796455642,"dueDate":null,"deletedAt":null,"attachment":null}}
+tab1: {"type":"created","task":{"id":2,"userId":1,"title":"Live WS task","description":null,"status":"todo","priority":"medium","createdAt":1796455642,"dueDate":null,"deletedAt":null,"attachment":null}}
+```
+
 ### Bonus 14: A background job with Deno.cron
 
 Added `purgeOldDone(db, days)` in `src/jobs.ts` and registered
 `Deno.cron("purge old done tasks", "0 3 * * *", ...)` in `src/main.ts` (with
 `--unstable-cron` in `deno.json` tasks). Unit tested that only `done` tasks older than 30
 days are removed and that a second run deletes 0 rows.
+
+Verified live cron execution with `* * * * *`:
+
+```json
+{ "job": "purge", "removed": 0 }
+```
 
 ### Bonus 15: Rate limit on login
 
@@ -292,15 +306,39 @@ update, and user-scoped keys.
 ### Bonus 17: Docker
 
 Added `Dockerfile` (non-root `deno` user, cached dependencies before source copy, `/data`
-volume for SQLite) and `.dockerignore`. Permission flags: `--allow-net` (HTTP/libSQL),
-`--allow-env` (config), `--allow-read`/`--allow-write` (SQLite, migrations, uploads),
-`--allow-ffi` (native libSQL), `--allow-sys` (OS info), `--unstable-kv`,
-`--unstable-cron`.
+volume for SQLite) and `.dockerignore`. Image size: **`tasks-api:latest` — 403MB** (kept
+small by excluding `ui/`, `tests/`, `scripts/`, and `.git/` via `.dockerignore` and
+caching dependencies before copying source).
+
+Permission flags: `--allow-net` (HTTP/libSQL), `--allow-env` (config),
+`--allow-read`/`--allow-write` (SQLite, migrations, uploads), `--allow-ffi` (native
+libSQL), `--allow-sys` (OS info), `--unstable-kv`, `--unstable-cron`.
+
+Verified volume persistence across container restarts:
+
+```sh
+docker build -t tasks-api .
+docker volume create tasksdata
+docker run -d --rm -p 8095:8000 -e JWT_SECRET=super-secret-docker-key-123 -v tasksdata:/data tasks-api
+
+# First start -> 201 Created
+curl -s -X POST http://localhost:8095/auth/register -H 'content-type: application/json' -d '{"email":"docker@example.com","password":"secret123"}'
+# {"id":1,"email":"docker@example.com","role":"user"} (HTTP 201)
+
+# Stop container, start a new container with the same volume -> 409 Conflict
+curl -s -X POST http://localhost:8095/auth/register -H 'content-type: application/json' -d '{"email":"docker@example.com","password":"secret123"}'
+# {"error":"email already taken","requestId":"523b544b-9a35-4172-97d9-cd647fd19a4d"} (HTTP 409)
+```
 
 ### Bonus 18: Continuous integration
 
 Added `.github/workflows/ci.yml` running `deno fmt --check`, `deno lint`,
 `deno task check`, and `deno task test` on every push and pull request.
+
+- Green run (`main`):
+  https://github.com/Ahmedovac/mis233-assignment5-tasks-api/actions/runs/47494237181
+- Red run (`ci-red-demo`, intentional test failure):
+  https://github.com/Ahmedovac/mis233-assignment5-tasks-api/actions/runs/47494242047
 
 ### Bonus 19: Deploy
 
@@ -310,5 +348,6 @@ support hosted libSQL (Turso) for stateless deployment on Deno Deploy
 
 ### Bonus 20: Git repository
 
-Initialized Git in the project with `.gitignore` excluding `.env`, `*.db`, `*.db-*`,
-`node_modules`, and `uploads/`, and committed work incrementally across steps.
+Hosted on GitHub: https://github.com/Ahmedovac/mis233-assignment5-tasks-api Configured
+`.gitignore` excluding `.env`, `*.db`, `*.db-*`, `node_modules`, and `uploads/`, and
+committed work incrementally across steps.
