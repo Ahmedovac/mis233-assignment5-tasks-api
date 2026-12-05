@@ -1,4 +1,4 @@
-// Ahmet Akif, STUDENT_NUMBER
+// Ahmet Akif, 2025502180
 import bcrypt from "bcryptjs";
 import type { MiddlewareHandler } from "hono";
 import { jwtVerify, SignJWT } from "jose";
@@ -58,28 +58,28 @@ export async function verifyToken(
 }
 
 /** Extract Bearer token from Authorization header and attach userId + role to context. */
-export const requireAuth = (secretOverride?: string): MiddlewareHandler<AppEnv> =>
-async (c, next) => {
-  const header = c.req.header("authorization") ?? "";
-  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  const verified = await verifyToken(token, secretOverride);
-  if (verified === null) {
-    return c.json({ error: "unauthorized", requestId: c.get("requestId") }, 401);
-  }
-  c.set("userId", verified.userId);
-  c.set("role", verified.role);
-  await next();
-};
+export const requireAuth =
+  (secretOverride?: string): MiddlewareHandler<AppEnv> => async (c, next) => {
+    const header = c.req.header("authorization") ?? "";
+    const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+    const verified = await verifyToken(token, secretOverride);
+    if (verified === null) {
+      return c.json({ error: "unauthorized", requestId: c.get("requestId") }, 401);
+    }
+    c.set("userId", verified.userId);
+    c.set("role", verified.role);
+    await next();
+  };
 
 /** Require the authenticated user to have one of the allowed roles (401 or 403). */
-export const requireRole = (...roles: Role[]): MiddlewareHandler<AppEnv> =>
-async (c, next) => {
-  const role = c.get("role");
-  if (!role) {
-    return c.json({ error: "unauthenticated", requestId: c.get("requestId") }, 401);
-  }
-  if (!roles.includes(role)) {
-    return c.json({ error: "forbidden", requestId: c.get("requestId") }, 403);
-  }
-  await next();
-};
+export const requireRole =
+  (...roles: Role[]): MiddlewareHandler<AppEnv> => async (c, next) => {
+    const role = c.get("role");
+    if (!role) {
+      return c.json({ error: "unauthenticated", requestId: c.get("requestId") }, 401);
+    }
+    if (!roles.includes(role)) {
+      return c.json({ error: "forbidden", requestId: c.get("requestId") }, 403);
+    }
+    await next();
+  };

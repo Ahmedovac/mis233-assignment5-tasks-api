@@ -1,4 +1,4 @@
-// Ahmet Akif, STUDENT_NUMBER
+// Ahmet Akif, 2025502180
 import { assertEquals, assertExists } from "@std/assert";
 import { eq } from "drizzle-orm";
 import { signToken } from "../src/auth.ts";

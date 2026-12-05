@@ -1,4 +1,4 @@
-// Ahmet Akif, STUDENT_NUMBER
+// Ahmet Akif, 2025502180
 import { type AppOptions, createApp } from "../src/app.ts";
 import { createDb, migrate } from "../src/db.ts";
 

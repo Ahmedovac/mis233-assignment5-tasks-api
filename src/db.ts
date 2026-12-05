@@ -1,7 +1,7 @@
-// Ahmet Akif, STUDENT_NUMBER
+// Ahmet Akif, 2025502180
 import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 import { migrate as runMigrations } from "drizzle-orm/libsql/migrator";
-import { createClient, type Client } from "@libsql/client";
+import { type Client, createClient } from "@libsql/client";
 import { Pool } from "./pool.ts";
 import * as schema from "./schema.ts";
 

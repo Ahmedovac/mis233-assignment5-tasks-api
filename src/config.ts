@@ -1,4 +1,4 @@
-// Ahmet Akif, STUDENT_NUMBER
+// Ahmet Akif, 2025502180
 import { z } from "zod";
 
 const ConfigSchema = z.object({
@@ -12,7 +12,11 @@ const ConfigSchema = z.object({
 
 export type AppConfig = z.infer<typeof ConfigSchema>;
 
-const INSECURE_SECRETS = new Set(["dev-secret", "change-me", "replace-with-strong-secret"]);
+const INSECURE_SECRETS = new Set([
+  "dev-secret",
+  "change-me",
+  "replace-with-strong-secret",
+]);
 
 /**
  * Parse and validate environment configuration once.

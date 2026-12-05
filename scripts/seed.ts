@@ -1,4 +1,4 @@
-// Ahmet Akif, STUDENT_NUMBER
+// Ahmet Akif, 2025502180
 import { eq } from "drizzle-orm";
 import { hashPassword } from "../src/auth.ts";
 import { loadConfig } from "../src/config.ts";

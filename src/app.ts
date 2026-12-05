@@ -1,4 +1,4 @@
-// Ahmet Akif, STUDENT_NUMBER
+// Ahmet Akif, 2025502180
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { and, count, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import {
@@ -926,9 +926,7 @@ export function createApp(database: Db, options: AppOptions = {}) {
   );
 
   // R5 + Bonus 10: Consistent error shape with requestId
-  app.notFound((c) =>
-    c.json({ error: "not found", requestId: c.get("requestId") }, 404)
-  );
+  app.notFound((c) => c.json({ error: "not found", requestId: c.get("requestId") }, 404));
   app.onError((err, c) => {
     console.error(err);
     return c.json({ error: "internal error", requestId: c.get("requestId") }, 500);
