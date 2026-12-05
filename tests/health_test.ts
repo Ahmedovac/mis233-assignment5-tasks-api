@@ -66,3 +66,7 @@ Deno.test("loadConfig rejects invalid PORT and insecure production secret", () =
   });
   assertEquals(ok.PORT, 9000);
 });
+
+Deno.test("intentional failure for CI red run demo", () => {
+  if (1 === 1) throw new Error("intentional CI failure");
+});
